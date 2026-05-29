@@ -19,6 +19,25 @@ Example: highlight TODO/FIXME patterns
   font-family: monospace;
 }
 
+.regex-decoration-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 16px;
+  margin: 12px 0;
+  background: var(--background-secondary);
+}
+
+.regex-decoration-card .setting-item {
+  border-top: none;
+  padding-top: 8px;
+}
+
+.regex-decoration-hint {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  margin: 8px 0;
+}
+
 .regex-debug-outer {
   outline: 3px solid #ff0000 !important;
   background-color: rgba(255, 0, 0, 0.12) !important;

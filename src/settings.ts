@@ -2,8 +2,9 @@ import { App, ButtonComponent, PluginSettingTab, Setting, TextAreaComponent, Tex
 import RegexDecorationPlugin from "./main";
 
 export interface DecorationItem {
+  title: string;
   regex: string;
-  cssClasses: string;
+  groupClasses: string[];
 }
 
 export interface RegexDecorationSettings {
@@ -17,6 +18,25 @@ export const DEFAULT_SETTINGS: RegexDecorationSettings = {
   customCss: "",
   debugMode: false,
 };
+
+function countCaptureGroups(regexStr: string): number {
+  try {
+    new RegExp(regexStr);
+  } catch {
+    return 0;
+  }
+  let s = regexStr.replace(/\[(?:[^\]\\]|\\.)*\]/g, "");
+  s = s.replace(/\(\?[:=!<]/g, " ");
+  let count = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "\\") {
+      i++;
+    } else if (s[i] === "(") {
+      count++;
+    }
+  }
+  return count;
+}
 
 export class RegexDecorationSettingTab extends PluginSettingTab {
   plugin: RegexDecorationPlugin;
@@ -42,10 +62,10 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
           .setButtonText("Add")
           .setCta()
           .onClick(async () => {
-            console.debug("RegexDecoration: adding new decoration item");
             this.plugin.settings.decorations.push({
+              title: "",
               regex: "",
-              cssClasses: "",
+              groupClasses: [],
             });
             await this.plugin.saveSettings();
             await this.plugin.updateDecorations();
@@ -67,13 +87,29 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
       });
 
     this.plugin.settings.decorations.forEach((item, index) => {
-      const wrapper = containerEl.createDiv("decoration-item");
+      const card = containerEl.createDiv("regex-decoration-card");
+      const groupCount = countCaptureGroups(item.regex);
 
-      new Setting(wrapper)
+      new Setting(card)
         .setName(`Decoration ${index + 1}`)
         .setHeading();
 
-      new Setting(wrapper)
+      const titleSetting = new Setting(card)
+        .setName("Title")
+        .setDesc("Optional label (display only)")
+        .addText((text: TextComponent) => {
+          text
+            .setPlaceholder("My rule")
+            .setValue(item.title)
+            .onChange(async (value) => {
+              const dec = this.plugin.settings.decorations[index];
+              if (!dec) return;
+              dec.title = value;
+              await this.plugin.saveSettings();
+            });
+        });
+
+      new Setting(card)
         .setName("Regex pattern")
         .addText((text: TextComponent) => {
           text
@@ -82,43 +118,57 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
             .onChange(async (value) => {
               const dec = this.plugin.settings.decorations[index];
               if (!dec) return;
-              console.debug("RegexDecoration: regex changed:", dec.regex, "->", value);
               dec.regex = value;
+              const newGroupCount = countCaptureGroups(value);
+              while (dec.groupClasses.length < newGroupCount) {
+                dec.groupClasses.push("");
+              }
+              if (dec.groupClasses.length > newGroupCount) {
+                dec.groupClasses.length = newGroupCount;
+              }
               await this.plugin.saveSettings();
               await this.plugin.updateDecorations();
+              this.display();
             });
         });
 
-      new Setting(wrapper)
-        .setName("CSS classes")
-        .addText((text: TextComponent) => {
-          text
-            .setPlaceholder("Red bold highlight")
-            .setValue(item.cssClasses)
-            .onChange(async (value) => {
-              const dec = this.plugin.settings.decorations[index];
-              if (!dec) return;
-              console.debug("RegexDecoration: cssClasses changed:", dec.cssClasses, "->", value);
-              dec.cssClasses = value;
-              await this.plugin.saveSettings();
-              await this.plugin.updateDecorations();
-            });
-        });
+      for (let g = 0; g < groupCount; g++) {
+        const groupNum = g + 1;
+        new Setting(card)
+          .setName(`Group ${groupNum} CSS classes`)
+          .setDesc(`CSS classes for capture group ${groupNum}`)
+          .addText((text: TextComponent) => {
+            text
+              .setPlaceholder("class1 class2")
+              .setValue(item.groupClasses[g] ?? "")
+              .onChange(async (value) => {
+                const dec = this.plugin.settings.decorations[index];
+                if (!dec) return;
+                dec.groupClasses[g] = value;
+                await this.plugin.saveSettings();
+                await this.plugin.updateDecorations();
+              });
+          });
+      }
 
-      new Setting(wrapper).addButton((button) => {
+      if (groupCount === 0 && item.regex) {
+        card.createEl("p", {
+          text: "No capture groups found in regex. Add (...)-groups to decorate.",
+          cls: "regex-decoration-hint",
+        });
+      }
+
+      new Setting(card).addButton((button) => {
         button
           .setButtonText("Remove")
           .setWarning()
           .onClick(async () => {
-            console.debug("RegexDecoration: removing decoration", index);
             this.plugin.settings.decorations.splice(index, 1);
             await this.plugin.saveSettings();
             await this.plugin.updateDecorations();
             this.display();
           });
       });
-
-      wrapper.createEl("hr");
     });
 
     new Setting(containerEl)
@@ -129,7 +179,6 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
           .setPlaceholder(".my-class { color: red; }")
           .setValue(this.plugin.settings.customCss)
           .onChange(async (value) => {
-            console.debug("RegexDecoration: custom CSS changed");
             this.plugin.settings.customCss = value;
             await this.plugin.saveSettings();
             this.plugin.injectCustomCss();

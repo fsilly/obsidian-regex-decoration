@@ -15,7 +15,7 @@ export interface TestPlugin {
   settings: TestPluginSettings;
   decorate(text: string): DecorationInfo[];
   setDebugMode(enabled: boolean): void;
-  setDecorations(regex: string, cssClasses: string): void;
+  setDecorations(regex: string, groupClasses: string[]): void;
 }
 
 export function createPlugin(settings?: Partial<TestPluginSettings>): TestPlugin {
@@ -37,8 +37,8 @@ export function createPlugin(settings?: Partial<TestPluginSettings>): TestPlugin
     setDebugMode(enabled: boolean): void {
       pluginSettings.debugMode = enabled;
     },
-    setDecorations(regex: string, cssClasses: string): void {
-      pluginSettings.decorations = [{ regex, cssClasses }];
+    setDecorations(regex: string, groupClasses: string[]): void {
+      pluginSettings.decorations = [{ title: "", regex, groupClasses }];
     },
   };
 }

@@ -26,20 +26,22 @@ export function extractDecorations(
   for (const line of lines) {
     for (const item of items) {
       if (!item.regex) continue;
-      if (!debug && !item.cssClasses) continue;
+
+      const hasGroupClasses = item.groupClasses.some((c) => c.trim());
+      if (!debug && !hasGroupClasses) continue;
 
       try {
         const regex = new RegExp(item.regex, "gd");
         let match: RegExpExecArray | null;
 
+        regex.lastIndex = 0;
         while ((match = regex.exec(line)) !== null) {
+          const indices = (match as RegExpExecArray & { indices: Array<[number, number] | undefined> }).indices;
           const fullFrom = lineStartOffset + match.index;
           const fullTo = lineStartOffset + match.index + match[0].length;
 
           if (debug) {
             const captures: CaptureGroupInfo[] = [];
-            const indices = (match as RegExpExecArray & { indices: Array<[number, number] | undefined> }).indices;
-
             if (indices) {
               for (let i = 1; i < indices.length; i++) {
                 const group = indices[i];
@@ -69,13 +71,21 @@ export function extractDecorations(
                 captures: [],
               });
             }
-          } else {
-            results.push({
-              from: fullFrom,
-              to: fullTo,
-              cssClass: item.cssClasses,
-              captures: [],
-            });
+          }
+
+          if (indices) {
+            for (let i = 1; i < indices.length; i++) {
+              const group = indices[i];
+              const classForGroup = item.groupClasses[i - 1];
+              if (group && classForGroup && classForGroup.trim()) {
+                results.push({
+                  from: lineStartOffset + group[0],
+                  to: lineStartOffset + group[1],
+                  cssClass: classForGroup.trim(),
+                  captures: [],
+                });
+              }
+            }
           }
         }
       } catch {
