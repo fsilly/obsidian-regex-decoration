@@ -1,5 +1,6 @@
 import { RangeSetBuilder, StateEffect } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
+import { extractCaptureGroups } from "./regex-utils";
 import type { DecorationItem } from "./settings";
 
 interface RegExpExecWithIndices extends RegExpExecArray {
@@ -48,66 +49,98 @@ export function regexDecorationPlugin() {
   );
 }
 
+function addMatch(
+  builder: RangeSetBuilder<Decoration>,
+  match: RegExpExecArray,
+  item: DecorationItem,
+  groupRegexTexts: string[],
+  offset: number,
+): void {
+  const indices = (match as RegExpExecWithIndices).indices;
+  const fullMatch = indices[0];
+  if (!fullMatch) return;
+  const fullFrom = offset + fullMatch[0];
+  const fullTo = offset + fullMatch[1];
+
+  if (debugMode) {
+    builder.add(fullFrom, fullTo, Decoration.mark({
+      class: "regex-debug-outer",
+      attributes: {
+        "data-rule": item.title || item.regex,
+        "data-regex": item.regex,
+      },
+    }));
+    if (indices) {
+      for (let i = 1; i < indices.length; i++) {
+        const group = indices[i];
+        if (group) {
+          builder.add(offset + group[0], offset + group[1], Decoration.mark({
+            class: "regex-debug-group regex-debug-group-" + i,
+            attributes: {
+              "data-rule": item.title || item.regex,
+              "data-group": String(i),
+              "data-group-regex": groupRegexTexts[i - 1] ?? "",
+            },
+          }));
+        }
+      }
+    }
+  }
+
+  if (indices) {
+    for (let i = 1; i < indices.length; i++) {
+      const group = indices[i];
+      const classForGroup = item.groupClasses[i - 1];
+      if (group && classForGroup && classForGroup.trim()) {
+        builder.add(offset + group[0], offset + group[1], Decoration.mark({ class: classForGroup.trim() }));
+      }
+    }
+  }
+}
+
 function buildDecorations(view: EditorView, decorations: DecorationItem[]): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
   const text = view.state.doc.toString();
-  const lines = text.split("\n");
 
-  let lineStartOffset = 0;
+  for (const item of decorations) {
+    if (!item.regex) continue;
 
-  for (const line of lines) {
-    for (const item of decorations) {
-      if (!item.regex) continue;
+    const hasGroupClasses = item.groupClasses.some((c) => c.trim());
+    if (!debugMode && !hasGroupClasses) continue;
 
-      const hasGroupClasses = item.groupClasses.some((c) => c.trim());
-      if (!debugMode && !hasGroupClasses) continue;
+    try {
+      const groupRegexTexts = extractCaptureGroups(item.regex);
+      const isMultiLine = item.regex.includes("\\n");
 
-      try {
+      if (isMultiLine) {
+        console.log("[regex-deco] Text length:", text.length, "regex:", item.regex);
         const regex = new RegExp(item.regex, "gd");
-        let match: RegExpExecArray | null;
-
         regex.lastIndex = 0;
-        while ((match = regex.exec(line)) !== null) {
-          const indices = (match as RegExpExecWithIndices).indices;
-          const fullFrom = lineStartOffset + match.index;
-          const fullTo = lineStartOffset + match.index + match[0].length;
-
-          if (debugMode) {
-            builder.add(fullFrom, fullTo, Decoration.mark({ class: "regex-debug-outer" }));
-            if (indices) {
-              for (let i = 1; i < indices.length; i++) {
-                const group = indices[i];
-                if (group) {
-                  builder.add(
-                    lineStartOffset + group[0],
-                    lineStartOffset + group[1],
-                    Decoration.mark({ class: "regex-debug-group-" + i })
-                  );
-                }
-              }
-            }
-          }
-
-          if (indices) {
-            for (let i = 1; i < indices.length; i++) {
-              const group = indices[i];
-              const classForGroup = item.groupClasses[i - 1];
-              if (group && classForGroup && classForGroup.trim()) {
-                builder.add(
-                  lineStartOffset + group[0],
-                  lineStartOffset + group[1],
-                  Decoration.mark({ class: classForGroup.trim() })
-                );
-              }
-            }
-          }
+        let match: RegExpExecArray | null;
+        let count = 0;
+        while ((match = regex.exec(text)) !== null) {
+          const mi = (match as RegExpExecWithIndices).indices;
+          console.log("[regex-deco] Found match groups:", mi.map((i) => i && text.slice(i[0], i[1])));
+          addMatch(builder, match, item, groupRegexTexts, 0);
+          count++;
         }
-      } catch {
-        // invalid regex, skip
+        console.log("[regex-deco] Total matches:", count);
+      } else {
+        const lines = text.split("\n");
+        let lineStartOffset = 0;
+        for (const line of lines) {
+        const regex = new RegExp(item.regex, "gdm");
+          regex.lastIndex = 0;
+          let match: RegExpExecArray | null;
+          while ((match = regex.exec(line)) !== null) {
+            addMatch(builder, match, item, groupRegexTexts, lineStartOffset);
+          }
+          lineStartOffset += line.length + 1;
+        }
       }
+    } catch {
+      // invalid regex, skip
     }
-
-    lineStartOffset += line.length + 1;
   }
 
   return builder.finish();
