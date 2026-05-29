@@ -188,4 +188,268 @@ describe("settings-driven decoration output", () => {
       expect(plugin.decorate(DOCUMENT.text)).toEqual(plugin.decorate(DOCUMENT.text));
     });
   });
+
+  describe("multi-line block regex matching (full-text)", () => {
+    const BLOCK_REGEX = "\\n{2,}((\\s*[^\\n-].*?[^:\\s])\\s*:\\n((?:-\\s+.+(?:\\n|$))+))\\n{2,}";
+    const BLOCK_TEXT = [
+      "some intro",
+      "",
+      "Important Header:",
+      "- item one",
+      "- item two",
+      "- item three",
+      "",
+      "",
+      "more content after",
+    ].join("\n");
+
+    it("matches a multi-line block through the full pipeline", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: BLOCK_REGEX,
+          groupClasses: ["block-match", "header-match", "bullet-list"],
+        }],
+      });
+
+      const decorations = plugin.decorate(BLOCK_TEXT);
+
+      // Full block (group 1): "Important Header:\n- item one\n- item two\n- item three\n"
+      const block = decorations.find((d) => d.cssClass === "block-match")!;
+      expect(block).toBeDefined();
+      expect(BLOCK_TEXT.slice(block.from, block.to)).toBe("Important Header:\n- item one\n- item two\n- item three\n");
+
+      // Header (group 2): "Important Header"
+      const header = decorations.find((d) => d.cssClass === "header-match");
+      expect(header).toBeDefined();
+      expect(BLOCK_TEXT.slice(header!.from, header!.to)).toBe("Important Header");
+
+      // Bullet list (group 3): "- item one\n- item two\n- item three\n"
+      const list = decorations.find((d) => d.cssClass === "bullet-list");
+      expect(list).toBeDefined();
+      expect(BLOCK_TEXT.slice(list!.from, list!.to)).toBe("- item one\n- item two\n- item three\n");
+    });
+
+    it("does not match when there is no blank-line gap before the block", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: BLOCK_REGEX,
+          groupClasses: ["block-match"],
+        }],
+      });
+
+      const decorations = plugin.decorate("no gap\nHeader:\n- item\n");
+      expect(decorations.filter((d) => d.cssClass === "block-match")).toHaveLength(0);
+    });
+
+    it("does not match when there is no blank-line gap after the block", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: BLOCK_REGEX,
+          groupClasses: ["block-match"],
+        }],
+      });
+
+      const decorations = plugin.decorate("\n\nHeader:\n- item\nno gap");
+      expect(decorations.filter((d) => d.cssClass === "block-match")).toHaveLength(0);
+    });
+
+    it("matches multiple blocks in the same document", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: BLOCK_REGEX,
+          groupClasses: ["block-match"],
+        }],
+      });
+
+      const TEXT = [
+        "intro",
+        "",
+        "Block A:",
+        "- a1",
+        "",
+        "",
+        "middle",
+        "",
+        "Block B:",
+        "- b1",
+        "- b2",
+        "",
+        "",
+        "end",
+      ].join("\n");
+
+      const decorations = plugin.decorate(TEXT);
+      expect(decorations.filter((d) => d.cssClass === "block-match")).toHaveLength(2);
+    });
+
+    it("debug outer covers all group spans — ranges nest properly", () => {
+      const plugin = createPlugin({
+        debugMode: true,
+        decorations: [{
+          title: "",
+          regex: BLOCK_REGEX,
+          groupClasses: ["block-match", "header-match", "bullet-list"],
+        }],
+      });
+
+      const decorations = plugin.decorate(BLOCK_TEXT);
+
+      const outer = decorations.find((d) => d.cssClass === "regex-debug-outer")!;
+      expect(outer).toBeDefined();
+      expect(BLOCK_TEXT.slice(outer.from, outer.to)).toBe("\n\nImportant Header:\n- item one\n- item two\n- item three\n\n\n");
+
+      const groups = decorations.filter((d) => d.cssClass.startsWith("regex-debug-group-"));
+      expect(groups).toHaveLength(3);
+
+      for (const g of groups) {
+        expect(g.from).toBeGreaterThanOrEqual(outer.from);
+        expect(g.to).toBeLessThanOrEqual(outer.to);
+      }
+
+      const g1 = decorations.find((d) => d.cssClass === "regex-debug-group-1")!;
+      expect(BLOCK_TEXT.slice(g1.from, g1.to)).toBe("Important Header:\n- item one\n- item two\n- item three\n");
+
+      const g2 = decorations.find((d) => d.cssClass === "regex-debug-group-2")!;
+      expect(BLOCK_TEXT.slice(g2.from, g2.to)).toBe("Important Header");
+
+      const g3 = decorations.find((d) => d.cssClass === "regex-debug-group-3")!;
+      expect(BLOCK_TEXT.slice(g3.from, g3.to)).toBe("- item one\n- item two\n- item three\n");
+    });
+  });
+
+  describe("multiple occurrences of the same regex", () => {
+    const TEXT = "FIXME: fix this\nTODO: done\nNOTE: neutral\n";
+
+    it("produces one decoration per occurrence", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: "(TODO|FIXME)",
+          groupClasses: ["tag-match"],
+        }],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      expect(decorations.filter((d) => d.cssClass === "tag-match")).toHaveLength(2);
+    });
+
+    it("each occurrence has the correct capture text", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: "(TODO|FIXME)",
+          groupClasses: ["tag-match"],
+        }],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      const fixme = decorations.find((d) => d.from === TEXT.indexOf("FIXME"));
+      expect(fixme).toBeDefined();
+      expect(TEXT.slice(fixme!.from, fixme!.to)).toBe("FIXME");
+
+      const todo = decorations.find((d) => d.from === TEXT.indexOf("TODO"));
+      expect(todo).toBeDefined();
+      expect(TEXT.slice(todo!.from, todo!.to)).toBe("TODO");
+    });
+
+    it("debug mode wraps every occurrence individually", () => {
+      const plugin = createPlugin({
+        debugMode: true,
+        decorations: [{
+          title: "",
+          regex: "(TODO|FIXME)",
+          groupClasses: ["tag-match"],
+        }],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      const outerSpans = decorations.filter((d) => d.cssClass === "regex-debug-outer");
+      expect(outerSpans).toHaveLength(2);
+    });
+  });
+
+  describe("overlapping rules — one regex covers another's regex", () => {
+    const TEXT = "Status: TODO";
+    const MATCH_START = TEXT.indexOf("TODO");
+
+    it("two rules matching the same text produce independent decorations", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [
+          { title: "Broad rule", regex: "(TODO|FIXME)", groupClasses: ["broad-tag"] },
+          { title: "Narrow rule", regex: "(TODO)", groupClasses: ["narrow-tag"] },
+        ],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      expect(decorations).toHaveLength(2);
+
+      const broad = decorations.find((d) => d.cssClass === "broad-tag");
+      expect(broad).toBeDefined();
+      expect(broad!.from).toBe(MATCH_START);
+      expect(broad!.to).toBe(MATCH_START + 4);
+
+      const narrow = decorations.find((d) => d.cssClass === "narrow-tag");
+      expect(narrow).toBeDefined();
+      expect(narrow!.from).toBe(MATCH_START);
+      expect(narrow!.to).toBe(MATCH_START + 4);
+    });
+
+    it("overlapping rules with multi-class groupClasses both apply correctly", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [
+          { title: "Broad rule", regex: "(TODO|FIXME)", groupClasses: ["broad-tag highlight"] },
+          { title: "Narrow rule", regex: "(TODO)", groupClasses: ["narrow-tag urgent"] },
+        ],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      expect(decorations).toHaveLength(2);
+
+      const broad = decorations.find((d) => d.from === MATCH_START && d.cssClass.includes("broad-tag"));
+      expect(broad).toBeDefined();
+      const broadClasses = broad!.cssClass.split(/\s+/);
+      expect(broadClasses).toContain("broad-tag");
+      expect(broadClasses).toContain("highlight");
+
+      const narrow = decorations.find((d) => d.from === MATCH_START && d.cssClass.includes("narrow-tag"));
+      expect(narrow).toBeDefined();
+      const narrowClasses = narrow!.cssClass.split(/\s+/);
+      expect(narrowClasses).toContain("narrow-tag");
+      expect(narrowClasses).toContain("urgent");
+    });
+
+    it("overlapping rules do not merge or interfere with each other's class lists", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [
+          { title: "Alpha", regex: "(TODO|FIXME)", groupClasses: ["alpha"] },
+          { title: "Bravo", regex: "(TODO)", groupClasses: ["bravo"] },
+        ],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      const alphaDec = decorations.find((d) => d.cssClass === "alpha");
+      const bravoDec = decorations.find((d) => d.cssClass === "bravo");
+
+      expect(alphaDec).toBeDefined();
+      expect(bravoDec).toBeDefined();
+
+      expect(alphaDec!.cssClass).toBe("alpha");
+      expect(bravoDec!.cssClass).toBe("bravo");
+      expect(alphaDec!.cssClass).not.toContain("bravo");
+      expect(bravoDec!.cssClass).not.toContain("alpha");
+    });
+  });
 });
