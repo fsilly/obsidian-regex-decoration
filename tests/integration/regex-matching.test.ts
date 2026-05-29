@@ -99,6 +99,104 @@ describe("regex engine", () => {
     });
   });
 
+  describe("per-line anchored regexes (^...$)", () => {
+    const LINE_REGEX = "^(.*\\S:.*)$";
+
+    it("matches a line containing a colon with non-whitespace before it", () => {
+      const regex = new RegExp(LINE_REGEX, "gd");
+      regex.lastIndex = 0;
+      const match = regex.exec("some text: more text");
+      expect(match).not.toBeNull();
+      expect(match![1]).toBe("some text: more text");
+    });
+
+    it("rejects a line without a colon", () => {
+      const regex = new RegExp(LINE_REGEX, "gd");
+      regex.lastIndex = 0;
+      expect(regex.test("just a line")).toBe(false);
+    });
+
+    it("rejects a line where colon is preceded by whitespace (backtrack fails)", () => {
+      const regex = new RegExp(LINE_REGEX, "gd");
+      regex.lastIndex = 0;
+      expect(regex.test("some text : value")).toBe(false);
+    });
+
+    it("matches a line where the colon is the last non-space character", () => {
+      const regex = new RegExp(LINE_REGEX, "gd");
+      regex.lastIndex = 0;
+      const match = regex.exec("prefix:with:trailing:");
+      expect(match).not.toBeNull();
+      expect(match![1]).toBe("prefix:with:trailing:");
+    });
+
+    it("matches multiple lines across a multi-line document", () => {
+      const regex = new RegExp(LINE_REGEX, "gd");
+      const lines = "alpha: one\nnope\nbeta: two\n".split("\n");
+      const results: string[] = [];
+      for (const line of lines) {
+        regex.lastIndex = 0;
+        const m = regex.exec(line);
+        if (m) results.push(m[1]);
+      }
+      expect(results).toEqual(["alpha: one", "beta: two"]);
+    });
+
+    it("does not match an empty line", () => {
+      const regex = new RegExp(LINE_REGEX, "gd");
+      regex.lastIndex = 0;
+      expect(regex.test("")).toBe(false);
+    });
+
+    it("matches a line with colon and trailing whitespace (dot matches space)", () => {
+      const regex = new RegExp(LINE_REGEX, "gd");
+      regex.lastIndex = 0;
+      const match = regex.exec("tag: value  ");
+      expect(match).not.toBeNull();
+      expect(match![1]).toBe("tag: value  ");
+    });
+
+    it("matches a line with only a single character before colon", () => {
+      const regex = new RegExp(LINE_REGEX, "gd");
+      regex.lastIndex = 0;
+      const match = regex.exec("x: y");
+      expect(match).not.toBeNull();
+      expect(match![1]).toBe("x: y");
+    });
+  });
+
+  describe("per-line start anchor only (^...)", () => {
+    it("matches lines starting with TODO", () => {
+      const regex = new RegExp("^TODO", "gd");
+      regex.lastIndex = 0;
+      const match = regex.exec("TODO: something");
+      expect(match).not.toBeNull();
+      expect(match[0]).toBe("TODO");
+    });
+
+    it("does not match TODO mid-line", () => {
+      const regex = new RegExp("^TODO", "gd");
+      regex.lastIndex = 0;
+      expect(regex.test("do TODO today")).toBe(false);
+    });
+  });
+
+  describe("per-line end anchor only (...$)", () => {
+    it("matches lines ending with 'end'", () => {
+      const regex = new RegExp("end$", "gd");
+      regex.lastIndex = 0;
+      const match = regex.exec("the end");
+      expect(match).not.toBeNull();
+      expect(match[0]).toBe("end");
+    });
+
+    it("does not match 'end' mid-line", () => {
+      const regex = new RegExp("end$", "gd");
+      regex.lastIndex = 0;
+      expect(regex.test("end of the line")).toBe(false);
+    });
+  });
+
   describe("extractCaptureGroups", () => {
     it("returns groups in opening order for flat capture groups", () => {
       expect(extractCaptureGroups("(a)(b)(c)")).toEqual(["(a)", "(b)", "(c)"]);

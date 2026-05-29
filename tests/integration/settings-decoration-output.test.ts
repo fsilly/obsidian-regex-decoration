@@ -452,4 +452,69 @@ describe("settings-driven decoration output", () => {
       expect(bravoDec!.cssClass).not.toContain("alpha");
     });
   });
+
+  describe("per-line anchored regex ^(.*\\S:.*)$ in pipeline", () => {
+    const COLON_REGEX = "^(.*\\S:.*)$";
+    const TEXT = "alpha: one\njust a line\nbeta: two\n";
+
+    it("matches lines ending with colon-content", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: COLON_REGEX,
+          groupClasses: ["colon-line"],
+        }],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      expect(decorations.filter((d) => d.cssClass === "colon-line")).toHaveLength(2);
+    });
+
+    it("each colon match covers the full line text", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: COLON_REGEX,
+          groupClasses: ["colon-line"],
+        }],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      const alpha = decorations.find((d) => TEXT.slice(d.from, d.to) === "alpha: one")!;
+      expect(alpha).toBeDefined();
+      const beta = decorations.find((d) => TEXT.slice(d.from, d.to) === "beta: two")!;
+      expect(beta).toBeDefined();
+    });
+
+    it("debug mode produces one outer + one group per match", () => {
+      const plugin = createPlugin({
+        debugMode: true,
+        decorations: [{
+          title: "",
+          regex: COLON_REGEX,
+          groupClasses: ["colon-line"],
+        }],
+      });
+
+      const decorations = plugin.decorate(TEXT);
+      expect(decorations.filter((d) => d.cssClass === "regex-debug-outer")).toHaveLength(2);
+      expect(decorations.filter((d) => d.cssClass === "regex-debug-group-1")).toHaveLength(2);
+    });
+
+    it("does not match lines without a colon", () => {
+      const plugin = createPlugin({
+        debugMode: false,
+        decorations: [{
+          title: "",
+          regex: COLON_REGEX,
+          groupClasses: ["colon-line"],
+        }],
+      });
+
+      const decorations = plugin.decorate("just a line\nno colon here\n");
+      expect(decorations.filter((d) => d.cssClass === "colon-line")).toHaveLength(0);
+    });
+  });
 });
