@@ -253,6 +253,53 @@ this.registerInterval(window.setInterval(() => { /* ... */ }, 1000));
 - Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
 - Style guide: https://help.obsidian.md/style-guide
 
+## Writing memory files
+
+After every session, write a memory file documenting what happened. Memory files live in `agent/memories/` and are the project's persistent cross-session context.
+
+### Naming convention
+
+```
+agent/memories/<project>-<feature>-<NNN>.md
+```
+
+Examples:
+- `regex-decoration-build-001.md`
+- `regex-decoration-testing-001.md`
+- `regex-decoration-settings-redesign-002.md`
+- `regex-decoration-settings-polish-003.md`
+
+Number sequentially (001, 002, 003...) within each project. Use a short hyphenated feature descriptor.
+
+### Required sections
+
+Every memory file must include these sections in order:
+
+| Section | Purpose |
+|---------|---------|
+| **Title + Status** | `# Session: <Project> — <Feature>` + `**Status:** COMPLETE / FAILURE / IN PROGRESS` + date |
+| **Summary of prior work** | Brief bullet recap of what previous sessions established (link to their files) |
+| **Goal** | What this session set out to do |
+| **Constraints & Preferences** | User's explicit requirements, edge cases, non-goals |
+| **Changes Made** | Table or list of every change: what, why, which files |
+| **Architecture** | Data flow diagram, component relationships, updated process |
+| **Key Decisions** | Design trade-offs and why the chosen approach was selected. Each entry should stand alone as a future-agent reference. |
+| **Files at end of session** | Full file tree with descriptions |
+| **Test results** | `npm run build` and `npm test` output summary |
+| **Known Issues** | Bugs, gaps, deferred work — explicitly call out pre-existing failures |
+
+### Writing style
+
+- Be **self-contained**: a future agent should understand the full context without reading other files (though linking to prior memories is encouraged).
+- Be **LLM-ready**: use clear section headers, tables for structured data, code blocks for commands/file trees, bold for emphasis.
+- Include **rationale** for every change, not just what changed. A future agent needs to know *why* something was done a certain way to avoid reversing it.
+- Call out **pre-existing failures** explicitly so agents don't waste time debugging known-broken tests.
+- End with **Known Issues** — this is the handoff point for the next session.
+
+### When to write
+
+Write a memory file at the end of every session where substantive work was done (code changes, debugging, testing). Do NOT write one for pure information-gathering or read-only exploration.
+
 ## Agent cross-references
 
 - **First read `agent/manifest.md`** for a complete project overview (features, architecture, data flow, current status).
