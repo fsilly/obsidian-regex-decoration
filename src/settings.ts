@@ -1,5 +1,6 @@
-import { App, ButtonComponent, PluginSettingTab, Setting, TextAreaComponent, TextComponent } from "obsidian";
+import { App, ButtonComponent, PluginSettingTab, Setting, TextComponent } from "obsidian";
 import RegexDecorationPlugin from "./main";
+import { countCaptureGroups, extractCaptureGroups } from "./regex-utils";
 
 export interface DecorationItem {
   title: string;
@@ -18,25 +19,6 @@ export const DEFAULT_SETTINGS: RegexDecorationSettings = {
   customCss: "",
   debugMode: false,
 };
-
-function countCaptureGroups(regexStr: string): number {
-  try {
-    new RegExp(regexStr);
-  } catch {
-    return 0;
-  }
-  let s = regexStr.replace(/\[(?:[^\]\\]|\\.)*\]/g, "");
-  s = s.replace(/\(\?[:=!<]/g, " ");
-  let count = 0;
-  for (let i = 0; i < s.length; i++) {
-    if (s[i] === "\\") {
-      i++;
-    } else if (s[i] === "(") {
-      count++;
-    }
-  }
-  return count;
-}
 
 export class RegexDecorationSettingTab extends PluginSettingTab {
   plugin: RegexDecorationPlugin;
@@ -69,11 +51,14 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
           });
       });
 
+    containerEl.createEl("hr", { cls: "regex-decoration-separator" });
+
     new Setting(containerEl).setName("Decoration rules").setHeading();
 
     this.plugin.settings.decorations.forEach((item, index) => {
       const card = containerEl.createDiv("regex-decoration-card");
-      const groupCount = countCaptureGroups(item.regex);
+      const groupTexts = extractCaptureGroups(item.regex);
+      const groupCount = groupTexts.length;
 
       const titleInput = card.createEl("input", {
         type: "text",
@@ -123,12 +108,13 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
 
       for (let g = 0; g < groupCount; g++) {
         const groupNum = g + 1;
+        const placeholder = groupTexts[g]!;
         new Setting(card)
           .setName(`Group ${groupNum}`)
-          .setDesc("Space-separated CSS class names, e.g. highlight bold")
+          .setDesc(`Space-separated CSS class names — matches ${placeholder}`)
           .addText((text: TextComponent) => {
             text
-              .setPlaceholder("class1 class2")
+              .setPlaceholder(placeholder)
               .setValue(item.groupClasses[g] ?? "")
               .onChange(async (value) => {
                 const dec = this.plugin.settings.decorations[index];
@@ -179,6 +165,8 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
           });
       });
 
+    containerEl.createEl("hr", { cls: "regex-decoration-separator" });
+
     new Setting(containerEl).setName("Custom CSS").setHeading();
 
     containerEl.createEl("p", {
@@ -186,18 +174,16 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
       cls: "regex-decoration-hint",
     });
 
-    new Setting(containerEl)
-      .addTextArea((text: TextAreaComponent) => {
-        text
-          .setPlaceholder(".my-class { color: red; }")
-          .setValue(this.plugin.settings.customCss)
-          .onChange(async (value) => {
-            this.plugin.settings.customCss = value;
-            await this.plugin.saveSettings();
-            this.plugin.injectCustomCss();
-          });
-        text.inputEl.rows = 10;
-        text.inputEl.addClass("regex-decoration-textarea");
-      });
+    const textarea = containerEl.createEl("textarea", {
+      cls: "regex-decoration-textarea",
+    });
+    textarea.placeholder = ".my-class { color: red; }";
+    textarea.value = this.plugin.settings.customCss;
+    textarea.rows = 10;
+    textarea.addEventListener("input", () => {
+      this.plugin.settings.customCss = textarea.value;
+      void this.plugin.saveSettings();
+      this.plugin.injectCustomCss();
+    });
   }
 }
