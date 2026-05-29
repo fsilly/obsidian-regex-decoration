@@ -18,3 +18,64 @@ Example: highlight TODO/FIXME patterns
   width: 100%;
   font-family: monospace;
 }
+
+.regex-debug-outer {
+  outline: 3px solid #ff0000 !important;
+  background-color: rgba(255, 0, 0, 0.12) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 0 0 2px #ff000066 !important;
+}
+
+.regex-debug-group-1 {
+  outline: 3px solid #0066ff !important;
+  background-color: rgba(0, 102, 255, 0.15) !important;
+  box-shadow: 0 0 0 1px #0066ff80 !important;
+}
+
+.regex-debug-group-2 {
+  outline: 3px solid #00cc00 !important;
+  background-color: rgba(0, 204, 0, 0.15) !important;
+  box-shadow: 0 0 0 1px #00cc0080 !important;
+}
+
+.regex-debug-group-3 {
+  outline: 3px solid #cc6600 !important;
+  background-color: rgba(204, 102, 0, 0.15) !important;
+  box-shadow: 0 0 0 1px #cc660080 !important;
+}
+
+.regex-debug-group-4 {
+  outline: 3px solid #cc00cc !important;
+  background-color: rgba(204, 0, 204, 0.15) !important;
+  box-shadow: 0 0 0 1px #cc00cc80 !important;
+}
+
+.regex-debug-group-5 {
+  outline: 3px solid #00cccc !important;
+  background-color: rgba(0, 204, 204, 0.15) !important;
+  box-shadow: 0 0 0 1px #00cccc80 !important;
+}
+
+.regex-debug-group-6 {
+  outline: 3px solid #ff0066 !important;
+  background-color: rgba(255, 0, 102, 0.15) !important;
+  box-shadow: 0 0 0 1px #ff006680 !important;
+}
+
+.regex-debug-group-7 {
+  outline: 3px solid #88ff00 !important;
+  background-color: rgba(136, 255, 0, 0.15) !important;
+  box-shadow: 0 0 0 1px #88ff0080 !important;
+}
+
+.regex-debug-group-8 {
+  outline: 3px solid #ff4444 !important;
+  background-color: rgba(255, 68, 68, 0.15) !important;
+  box-shadow: 0 0 0 1px #ff444480 !important;
+}
+
+.regex-debug-group-9 {
+  outline: 3px solid #4444ff !important;
+  background-color: rgba(68, 68, 255, 0.15) !important;
+  box-shadow: 0 0 0 1px #4444ff80 !important;
+}

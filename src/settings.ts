@@ -9,11 +9,13 @@ export interface DecorationItem {
 export interface RegexDecorationSettings {
   decorations: DecorationItem[];
   customCss: string;
+  debugMode: boolean;
 }
 
 export const DEFAULT_SETTINGS: RegexDecorationSettings = {
   decorations: [],
   customCss: "",
+  debugMode: false,
 };
 
 export class RegexDecorationSettingTab extends PluginSettingTab {
@@ -40,6 +42,7 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
           .setButtonText("Add")
           .setCta()
           .onClick(async () => {
+            console.debug("RegexDecoration: adding new decoration item");
             this.plugin.settings.decorations.push({
               regex: "",
               cssClasses: "",
@@ -47,6 +50,19 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
             await this.plugin.updateDecorations();
             this.display();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName("Debug mode")
+      .setDesc("When enabled, draw ugly rectangle borders around all matched regex patterns and their capture groups")
+      .addToggle((toggle) => {
+        toggle
+          .setValue(this.plugin.settings.debugMode)
+          .onChange(async (value) => {
+            this.plugin.settings.debugMode = value;
+            await this.plugin.saveSettings();
+            await this.plugin.updateDecorations();
           });
       });
 
@@ -66,6 +82,7 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
             .onChange(async (value) => {
               const dec = this.plugin.settings.decorations[index];
               if (!dec) return;
+              console.debug("RegexDecoration: regex changed:", dec.regex, "->", value);
               dec.regex = value;
               await this.plugin.saveSettings();
               await this.plugin.updateDecorations();
@@ -81,6 +98,7 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
             .onChange(async (value) => {
               const dec = this.plugin.settings.decorations[index];
               if (!dec) return;
+              console.debug("RegexDecoration: cssClasses changed:", dec.cssClasses, "->", value);
               dec.cssClasses = value;
               await this.plugin.saveSettings();
               await this.plugin.updateDecorations();
@@ -92,6 +110,7 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
           .setButtonText("Remove")
           .setWarning()
           .onClick(async () => {
+            console.debug("RegexDecoration: removing decoration", index);
             this.plugin.settings.decorations.splice(index, 1);
             await this.plugin.saveSettings();
             await this.plugin.updateDecorations();
@@ -110,6 +129,7 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
           .setPlaceholder(".my-class { color: red; }")
           .setValue(this.plugin.settings.customCss)
           .onChange(async (value) => {
+            console.debug("RegexDecoration: custom CSS changed");
             this.plugin.settings.customCss = value;
             await this.plugin.saveSettings();
             this.plugin.injectCustomCss();

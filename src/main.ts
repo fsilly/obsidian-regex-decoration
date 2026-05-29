@@ -1,14 +1,17 @@
 import { MarkdownView, Plugin } from "obsidian";
 import { DEFAULT_SETTINGS, RegexDecorationSettings, RegexDecorationSettingTab } from "./settings";
-import { forceDecorationEffect, regexDecorationPlugin, setDecorations } from "./decoration";
+import { forceDecorationEffect, regexDecorationPlugin, setDecorations, setDebugMode } from "./decoration";
 
 export default class RegexDecorationPlugin extends Plugin {
   settings: RegexDecorationSettings;
   private styleEl: HTMLStyleElement | null = null;
 
   async onload() {
+    console.debug("RegexDecoration: plugin loading");
     await this.loadSettings();
 
+    console.debug("RegexDecoration: registering editor extension", this.settings);
+    setDebugMode(this.settings.debugMode);
     setDecorations(this.settings.decorations);
     this.registerEditorExtension(regexDecorationPlugin());
     this.addSettingTab(new RegexDecorationSettingTab(this.app, this));
@@ -20,21 +23,27 @@ export default class RegexDecorationPlugin extends Plugin {
         void this.updateDecorations();
       })
     );
+    console.debug("RegexDecoration: plugin loaded");
   }
 
   onunload() {
+    console.debug("RegexDecoration: plugin unloading");
     this.removeCustomCss();
   }
 
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData() as Partial<RegexDecorationSettings>);
+    console.debug("RegexDecoration: settings loaded", this.settings);
   }
 
   async saveSettings() {
     await this.saveData(this.settings);
+    console.debug("RegexDecoration: settings saved", this.settings);
   }
 
   async updateDecorations() {
+    console.debug("RegexDecoration: updating decorations", this.settings);
+    setDebugMode(this.settings.debugMode);
     setDecorations(this.settings.decorations);
     this.app.workspace.iterateAllLeaves((leaf) => {
       if (leaf.view instanceof MarkdownView) {
@@ -52,6 +61,7 @@ export default class RegexDecorationPlugin extends Plugin {
   injectCustomCss() {
     this.removeCustomCss();
     if (this.settings.customCss) {
+      console.debug("RegexDecoration: injecting custom CSS", this.settings.customCss.slice(0, 80));
       // eslint-disable-next-line obsidianmd/no-forbidden-elements
       this.styleEl = document.createElement("style");
       this.styleEl.id = "regex-decoration-custom-css";
@@ -62,6 +72,7 @@ export default class RegexDecorationPlugin extends Plugin {
 
   private removeCustomCss() {
     if (this.styleEl) {
+      console.debug("RegexDecoration: removing custom CSS");
       this.styleEl.remove();
       this.styleEl = null;
     }

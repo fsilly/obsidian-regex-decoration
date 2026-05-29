@@ -249,3 +249,10 @@ this.registerInterval(window.setInterval(() => { /* ... */ }, 1000));
 - Developer policies: https://docs.obsidian.md/Developer+policies
 - Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
 - Style guide: https://help.obsidian.md/style-guide
+
+## Agent cross-references
+
+- **First read `agent/manifest.md`** for a complete project overview (features, architecture, data flow, current status).
+- **Task assignments** are in `agent/todos/` — one file per agent. Read your specific task file before starting work.
+- See `agent/documents/CM6-components.md` for CodeMirror 6 internals reference.
+- See `agent/memories/` for build session notes and known issues.
