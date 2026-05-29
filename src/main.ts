@@ -33,6 +33,10 @@ export default class RegexDecorationPlugin extends Plugin {
 
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData() as Partial<RegexDecorationSettings>);
+    for (const item of this.settings.decorations) {
+      if (!item.groupClasses) item.groupClasses = [];
+      if (!item.title) item.title = "";
+    }
     console.debug("RegexDecoration: settings loaded", this.settings);
   }
 

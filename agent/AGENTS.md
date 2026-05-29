@@ -157,6 +157,9 @@ Follow Obsidian's **Developer Policies** and **Plugin Guidelines**. In particula
 - Ship features that require cloud services without clear disclosure and explicit opt-in.
 - Store or transmit vault contents unless essential and consented.
 
+**Feedback protocol**
+- When the user reports an error or problem, always propose exactly 2 distinct fixes with trade-offs explained. Do not write code immediately — let the user choose an approach first.
+
 ## Common tasks
 
 ### Organize code across multiple files
