@@ -288,6 +288,8 @@ Every memory file must include these sections in order:
 | **Test results** | `npm run build` and `npm test` output summary |
 | **Known Issues** | Bugs, gaps, deferred work — explicitly call out pre-existing failures |
 
+READ THE ./agent FOLDER FIRST !
+
 ### Writing style
 
 - Be **self-contained**: a future agent should understand the full context without reading other files (though linking to prior memories is encouraged).
