@@ -6,6 +6,7 @@ export interface DecorationItem {
   title: string;
   regex: string;
   groupClasses: string[];
+  enabled?: boolean;
 }
 
 export interface RegexDecorationSettings {
@@ -36,6 +37,25 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
       text: "Highlight text by matching regex capture groups and applying CSS classes to each.",
     });
 
+    new Setting(containerEl)
+      .setName("Run tests")
+      .setDesc("Create/open test-note.md and run the decoration test suite (results in console)")
+      .addButton((button) => {
+        button
+          .setButtonText("Run tests")
+          .setCta()
+          .onClick(async () => {
+            button.setDisabled(true);
+            button.setButtonText("Running...");
+            try {
+              await this.plugin.runTests();
+            } finally {
+              button.setDisabled(false);
+              button.setButtonText("Run tests");
+            }
+          });
+      });
+
     new Setting(containerEl).setName("Global settings").setHeading();
 
     new Setting(containerEl)
@@ -57,10 +77,12 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
 
     this.plugin.settings.decorations.forEach((item, index) => {
       const card = containerEl.createDiv("regex-decoration-card");
+      if (item.enabled === false) card.addClass("regex-decoration-card--disabled");
       const groupTexts = extractCaptureGroups(item.regex);
       const groupCount = groupTexts.length;
 
-      const titleInput = card.createEl("input", {
+      const titleRow = card.createDiv("regex-decoration-title-row");
+      const titleInput = titleRow.createEl("input", {
         type: "text",
         cls: "regex-decoration-title",
       });
@@ -72,6 +94,25 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
         dec.title = titleInput.value;
         void this.plugin.saveSettings();
       });
+
+      new Setting(titleRow)
+        .setName("Enabled")
+        .addToggle((toggle) => {
+          toggle
+            .setValue(item.enabled !== false)
+            .onChange(async (value) => {
+              const dec = this.plugin.settings.decorations[index];
+              if (!dec) return;
+              dec.enabled = value;
+              if (value) {
+                card.removeClass("regex-decoration-card--disabled");
+              } else {
+                card.addClass("regex-decoration-card--disabled");
+              }
+              await this.plugin.saveSettings();
+              await this.plugin.updateDecorations();
+            });
+        });
 
       new Setting(card)
         .setName("Regex")
@@ -158,6 +199,7 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
               title: "",
               regex: "",
               groupClasses: [],
+              enabled: true,
             });
             await this.plugin.saveSettings();
             await this.plugin.updateDecorations();

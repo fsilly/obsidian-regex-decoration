@@ -59,6 +59,28 @@ Example: highlight TODO/FIXME patterns
   padding-top: 8px;
 }
 
+.regex-decoration-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.regex-decoration-title-row .regex-decoration-title {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.regex-decoration-title-row .setting-item {
+  flex: 0 0 auto;
+  padding: 0;
+  min-width: unset;
+}
+
+.regex-decoration-card--disabled {
+  opacity: 0.5;
+}
+
 .regex-decoration-hint {
   color: var(--text-muted);
   font-size: var(--font-small);
