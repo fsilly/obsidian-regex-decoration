@@ -95,27 +95,16 @@ export function extractDecorations(
     if (!debug && !hasGroupClasses) continue;
 
     try {
-      const isMultiLine = item.regex.includes("\\n");
-
-      if (isMultiLine) {
-        const regex = new RegExp(item.regex, "gdm");
+      const lines = text.split("\n");
+      let lineStartOffset = 0;
+      for (const line of lines) {
+        const regex = new RegExp(item.regex, "gd");
         regex.lastIndex = 0;
         let match: RegExpExecArray | null;
-        while ((match = regex.exec(text)) !== null) {
-          extractMatch(results, match, text, item, 0, debug);
+        while ((match = regex.exec(line)) !== null) {
+          extractMatch(results, match, line, item, lineStartOffset, debug);
         }
-      } else {
-        const lines = text.split("\n");
-        let lineStartOffset = 0;
-        for (const line of lines) {
-          const regex = new RegExp(item.regex, "gd");
-          regex.lastIndex = 0;
-          let match: RegExpExecArray | null;
-          while ((match = regex.exec(line)) !== null) {
-            extractMatch(results, match, line, item, lineStartOffset, debug);
-          }
-          lineStartOffset += line.length + 1;
-        }
+        lineStartOffset += line.length + 1;
       }
     } catch {
       // invalid regex, skip
