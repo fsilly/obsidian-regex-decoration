@@ -9,7 +9,7 @@ import {
 import { TEST_DOCUMENT } from "../fixtures/document";
 import { TEST_REGEX_PATTERN, TEST_GROUP_CLASSES } from "../fixtures/settings";
 
-const MATCHED_LINE = "[TODO](2025-05-29) <Alice_42>";
+const MATCHED_LINE = "[TODO](2025-05-29) @Alice_42";
 
 describe("CodeMirror 6 rendering", () => {
   let view: ReturnType<typeof createEditor>;

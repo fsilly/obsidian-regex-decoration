@@ -1,5 +1,25 @@
 # Regex Decoration — Test File
 
+## Fixture: `^\[(TODO|FIXME|NOTE)\]\((\d{4}-(?:0[1-9]|1[0-2])-\d{2})\)\s<([A-Z][a-zA-Z0-9_-]{2,15})>$`
+
+### Should match (line 1):
+[TODO](2025-05-29) @Alice_42
+
+### Should NOT match (lines 2-12):
+[TODO](25-05-29) @Alice_42
+[TODO](2025/05/29) @Alice_42
+[TODO] (2025-05-29) @Alice_42
+[TODO](2025-05-29)@Alice_42
+[TODO](2025-05-29) @alice_42
+[TODO](2025-05-29) @Al
+[T0DO](2025-05-29) @Alice_42
+[TODO](2025-05-29) @Alice 42
+[TODO](2025-05-29) Alice_42
+TODO(2025-05-29) @Alice_42
+[NOTE](2025-13-29) @Alice_42
+
+---
+
 ## Single-line pattern: `^(.*\S:.*)$`
 
 ### Should match (colon preceded by non-whitespace):

@@ -70,12 +70,12 @@ describe("regex engine", () => {
       [1, "malformed date (YY-MM-DD)"],
       [2, "wrong date separator (/)"],
       [3, "extra space before parenthesis"],
-      [4, "missing space before angle bracket"],
+      [4, "missing space before @ prefix"],
       [5, "lowercase username start"],
-      [6, "username too short (< 3 chars)"],
+      [6, "username too short (3 chars min)"],
       [7, "zero instead of O in TODO"],
       [8, "space in username"],
-      [9, "missing angle brackets"],
+      [9, "missing @ prefix"],
       [10, "missing square brackets"],
       [11, "invalid month (13)"],
     ])("rejects line %d: %s", (lineIndex) => {
@@ -89,13 +89,13 @@ describe("regex engine", () => {
 
     it("does not match a substring within a longer line", () => {
       regex.lastIndex = 0;
-      const line = "prefix [TODO](2025-05-29) <Alice_42> suffix";
+      const line = "prefix [TODO](2025-05-29) @Alice_42 suffix";
       expect(regex.test(line)).toBe(false);
     });
 
     it("does not match an incomplete line", () => {
       regex.lastIndex = 0;
-      expect(regex.test("[TODO](2025-05-29) <Alice_4")).toBe(false);
+      expect(regex.test("[TODO](2025-05-29) @A")).toBe(false);
     });
   });
 
