@@ -6,31 +6,24 @@ import { RegexDecorationTestBridge, type TestResults } from "./test-bridge";
 const TEST_NOTE_PATH = "test-note.md";
 
 const TEST_NOTE_CONTENT = [
-  "# Regex Decoration — Test File",
+  "=== Regex Decoration Test File ===",
   "",
-  "## Fixture: `^\\[(TODO|FIXME|NOTE)\\]\\((\\d{4}-(?:0[1-9]|1[0-2])-\\d{2})\\)\\s<([A-Z][a-zA-Z0-9_-]{2,15})>$`",
+  "=== TODO pattern ===",
   "",
-  "### Should match (line 1):",
-  "[TODO](2025-05-29) @Alice_42",
+  "TODO 2025-05-29 Alice_42",
   "",
-  "### Should NOT match (lines 2-12):",
-  "[TODO](25-05-29) @Alice_42",
-  "[TODO](2025/05/29) @Alice_42",
-  "[TODO] (2025-05-29) @Alice_42",
-  "[TODO](2025-05-29)@Alice_42",
-  "[TODO](2025-05-29) @alice_42",
-  "[TODO](2025-05-29) @Al",
-  "[T0DO](2025-05-29) @Alice_42",
-  "[TODO](2025-05-29) @Alice 42",
-  "[TODO](2025-05-29) Alice_42",
-  "TODO(2025-05-29) @Alice_42",
-  "[NOTE](2025-13-29) @Alice_42",
+  "TODO 25-05-29 Alice_42",
+  "TODO 2025/05/29 Alice_42",
+  "TODO 2025-05-29 alice_42",
+  "T0DO 2025-05-29 Alice_42",
+  "TODO 2025-05-29 Al",
+  "NOTE 2025-13-29 Alice_42",
+  "TODO 2025-05-29 Alice 42",
   "",
   "---",
   "",
-  "## Single-line pattern: `^(.*\\S:.*)$`",
+  "=== Colon pattern ===",
   "",
-  "### Should match (colon preceded by non-whitespace):",
   "Status: active",
   "Note: this is a note",
   "Header: some value",
@@ -41,7 +34,6 @@ const TEST_NOTE_CONTENT = [
   "Estimate: 3d",
   "URL: https://example.com",
   "",
-  "### Should NOT match (no colon, or colon at start, or only whitespace before colon):",
   "- bullet item",
   "plain text without any colon",
   ": leading colon fails",
@@ -51,9 +43,7 @@ const TEST_NOTE_CONTENT = [
   "",
   "---",
   "",
-  "## Multi-line block: `\\n{2,}((\\s*[^\\n-].*?[^:\\s])\\s*:\\n((?:-\\s+.+(?:\\n|$))+))\\n{2,}`",
-  "",
-  "### Block A:",
+  "=== Multi-line block ===",
   "",
   "Important Feature:",
   "- implement login",
@@ -62,16 +52,12 @@ const TEST_NOTE_CONTENT = [
   "",
   "Some text between blocks.",
   "",
-  "### Block B:",
-  "",
   "Bug Fixes:",
   "- fix crash on startup",
   "- patch memory leak",
   "- update dependencies",
   "",
   "More text.",
-  "",
-  "### Block C:",
   "",
   "   Indented Title:",
   "- item one",
@@ -81,7 +67,7 @@ const TEST_NOTE_CONTENT = [
   "",
   "---",
   "",
-  "## Mixed content",
+  "=== Mixed content ===",
   "",
   "Single-line note: this has a colon",
   "This line has: a colon too",
@@ -95,20 +81,14 @@ const TEST_NOTE_CONTENT = [
   "",
   "---",
   "",
-  "## Edge cases",
-  "",
-  "### Single bullet:",
+  "=== Edge cases ===",
   "",
   "Minimal:",
   "- just one item",
   "",
-  "### Two bullets:",
-  "",
   "Standard:",
   "- first",
   "- second",
-  "",
-  "### No trailing blank line (should NOT match):",
   "",
   "No Gap After:",
   "- this one",
@@ -118,6 +98,7 @@ const TEST_NOTE_CONTENT = [
 export default class RegexDecorationPlugin extends Plugin {
   settings: RegexDecorationSettings;
   private styleEl: HTMLStyleElement | null = null;
+  testBridge!: RegexDecorationTestBridge;
 
   async onload() {
     console.debug("RegexDecoration: plugin loading");
@@ -139,6 +120,7 @@ export default class RegexDecorationPlugin extends Plugin {
 
     const bridge = new RegexDecorationTestBridge(this);
     (window as unknown as Record<string, unknown>).__regexDecorationTestBridge = bridge;
+    this.testBridge = bridge;
     console.debug("RegexDecoration: test bridge exposed on window.__regexDecorationTestBridge");
 
     console.debug("RegexDecoration: plugin loaded");
@@ -209,8 +191,7 @@ export default class RegexDecorationPlugin extends Plugin {
     await new Promise((r) => setTimeout(r, 300));
 
     console.clear();
-    const bridge = new RegexDecorationTestBridge(this);
-    const results = await bridge.runAllTests(TEST_NOTE_CONTENT);
+    const results = await this.testBridge.runAllTests(TEST_NOTE_CONTENT);
     this.printTestResults(results);
     void this.saveTestLog(results);
   }

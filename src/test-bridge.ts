@@ -3,8 +3,14 @@ import type RegexDecorationPlugin from "./main";
 import { setDecorations, setDebugMode, forceDecorationEffect } from "./decoration";
 import type { DecorationItem } from "./settings";
 
-const TEST_REGEX = "^\\[(TODO|FIXME|NOTE)\\]\\((\\d{4}-(?:0[1-9]|1[0-2])-\\d{2})\\) @([A-Z][a-zA-Z0-9_-]{2,15})$";
+const TEST_REGEX = "^(TODO|FIXME|NOTE)\\s+(\\d{4}-(?:0[1-9]|1[0-2])-\\d{2})\\s+([A-Z][a-zA-Z0-9_-]{2,15})$";
 const TEST_GROUP_CLASSES = ["status-tag", "due-date", "assigned-user"];
+
+const COLON_REGEX = "^(.*\\S:.*)$";
+const COLON_GROUP_CLASSES = ["colon-match"];
+
+const MULTILINE_REGEX = "\\n{2,}((\\s*[^\\n-].*?[^:\\s])\\s*:\\n((?:-\\s+.+(?:\\n|$))+))\\n{2,}";
+const MULTILINE_GROUP_CLASSES = ["multiline-block", "multiline-title", "multiline-items"];
 
 export interface TestResult {
   name: string;
@@ -63,7 +69,7 @@ export class RegexDecorationTestBridge {
   }
 
   private settleDOM(): Promise<void> {
-    return new Promise(resolve => requestAnimationFrame(() => resolve()));
+    return Promise.resolve();
   }
 
   async runAllTests(expectedContent?: string): Promise<TestResults> {
@@ -99,6 +105,8 @@ export class RegexDecorationTestBridge {
       await this.testEmptyDecorations(cm, results);
       await this.testInvalidRegex(cm, results);
       await this.testDebugEmptyTitle(cm, results);
+      await this.testColonPattern(cm, results);
+      await this.testMultiLineBlockPattern(cm, results);
     } finally {
       setDecorations(savedDecorations);
       setDebugMode(savedDebugMode);
@@ -124,6 +132,8 @@ export class RegexDecorationTestBridge {
       "empty-decorations": this.testEmptyDecorations.bind(this),
       "invalid-regex": this.testInvalidRegex.bind(this),
       "debug-empty-title": this.testDebugEmptyTitle.bind(this),
+      "colon-pattern": this.testColonPattern.bind(this),
+      "multiline-block": this.testMultiLineBlockPattern.bind(this),
     };
 
     const testFn = testMap[name];
@@ -482,6 +492,73 @@ export class RegexDecorationTestBridge {
       outer
         ? `Expected data-rule="${TEST_REGEX}" but got "${outer.dataset.rule}"`
         : "No outer span found",
+    );
+  }
+
+  private async testColonPattern(cm: CMView, results: TestResult[]): Promise<void> {
+    const ruleDesc = `regex=/${COLON_REGEX}/, classes=[${COLON_GROUP_CLASSES.join(", ")}], debug=off`;
+    await this.applySettings(
+      [{ title: "Colon test", regex: COLON_REGEX, groupClasses: COLON_GROUP_CLASSES }],
+      false,
+      cm,
+    );
+
+    const spans = this.queryDecoSpans(cm);
+    const colonSpans = spans.filter(s => s.classList.contains("colon-match"));
+
+    this.assert(
+      results,
+      "colon-pattern: at least one colon-match span",
+      `Sets ${ruleDesc}. Checks that the single-line colon pattern produces at least one decoration span matching lines like "Status: active".`,
+      colonSpans.length >= 1,
+      colonSpans.length > 0
+        ? `Found ${colonSpans.length} colon-match spans`
+        : "No colon-match spans found",
+    );
+
+    if (colonSpans.length > 0) {
+      this.assert(
+        results,
+        "colon-pattern: span contains a colon",
+        `Sets ${ruleDesc}. Verifies the first colon-match span's text contains a colon character.`,
+        colonSpans[0]!.textContent?.includes(":") === true,
+        `Expected colon in text but got "${colonSpans[0]!.textContent}"`,
+      );
+    }
+  }
+
+  private async testMultiLineBlockPattern(cm: CMView, results: TestResult[]): Promise<void> {
+    const ruleDesc = `regex=/${MULTILINE_REGEX}/, classes=[${MULTILINE_GROUP_CLASSES.join(", ")}], debug=off`;
+    await this.applySettings(
+      [{ title: "Multiline test", regex: MULTILINE_REGEX, groupClasses: MULTILINE_GROUP_CLASSES }],
+      false,
+      cm,
+    );
+
+    const spans = this.queryDecoSpans(cm);
+
+    for (const cls of MULTILINE_GROUP_CLASSES) {
+      const found = spans.some(s => s.classList.contains(cls));
+      this.assert(
+        results,
+        `multiline-block: ${cls} class exists`,
+        `Sets ${ruleDesc}. Checks that a decoration span with .${cls} exists in the editor DOM.`,
+        found,
+        found
+          ? `Found .${cls} in editor DOM`
+          : `No .${cls} found in editor DOM`,
+      );
+    }
+
+    const multilineSpans = spans.filter(s =>
+      MULTILINE_GROUP_CLASSES.some(c => s.classList.contains(c))
+    );
+    this.assert(
+      results,
+      "multiline-block: at least one decorated span",
+      `Sets ${ruleDesc}. Expects at least one decoration span for the multi-line block pattern matching heading-bullet groups.`,
+      multilineSpans.length >= 1,
+      `Expected at least 1 multiline decoration span, found ${multilineSpans.length}`,
     );
   }
 }
