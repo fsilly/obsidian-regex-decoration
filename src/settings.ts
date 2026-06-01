@@ -6,6 +6,7 @@ export interface DecorationItem {
   title: string;
   regex: string;
   groupClasses: string[];
+  cssClasses?: string;
   enabled?: boolean;
 }
 

@@ -37,89 +37,81 @@ export function regexDecorationPlugin() {
   );
 }
 
-function addMatch(
-  builder: RangeSetBuilder<Decoration>,
-  match: RegExpExecArray,
-  item: DecorationItem,
-  groupRegexTexts: string[],
-  offset: number,
-): void {
-  const indices = (match as RegExpExecWithIndices).indices;
-  const fullMatch = indices[0];
-  if (!fullMatch) return;
-  const fullFrom = offset + fullMatch[0];
-  const fullTo = offset + fullMatch[1];
-
-  if (debugMode) {
-    builder.add(fullFrom, fullTo, Decoration.mark({
-      class: "regex-debug-outer",
-      attributes: {
-        "data-rule": item.title || item.regex,
-        "data-regex": item.regex,
-      },
-    }));
-    if (indices) {
-      for (let i = 1; i < indices.length; i++) {
-        const group = indices[i];
-        if (group) {
-          builder.add(offset + group[0], offset + group[1], Decoration.mark({
-            class: "regex-debug-group regex-debug-group-" + i,
-            attributes: {
-              "data-rule": item.title || item.regex,
-              "data-group": String(i),
-              "data-group-regex": groupRegexTexts[i - 1] ?? "",
-            },
-          }));
-        }
-      }
-    }
-  }
-
-  if (indices) {
-    for (let i = 1; i < indices.length; i++) {
-      const group = indices[i];
-      const classForGroup = item.groupClasses[i - 1];
-      if (group && classForGroup && classForGroup.trim()) {
-        builder.add(offset + group[0], offset + group[1], Decoration.mark({ class: classForGroup.trim() }));
-      }
-    }
-  }
-}
-
 function buildDecorations(view: EditorView, decorations: DecorationItem[]): DecorationSet {
-  const builder = new RangeSetBuilder<Decoration>();
   const text = view.state.doc.toString();
+  const pending: Array<[number, number, Decoration]> = [];
 
   for (const item of decorations) {
     if (!item.regex) continue;
     if (item.enabled === false) continue;
 
     const hasGroupClasses = item.groupClasses.some((c) => c.trim());
-    if (!debugMode && !hasGroupClasses) continue;
+    const hasCssClasses = !!(item.cssClasses && item.cssClasses.trim());
+    if (!debugMode && !hasGroupClasses && !hasCssClasses) continue;
 
     try {
       const groupRegexTexts = extractCaptureGroups(item.regex);
-	  const regex = new RegExp(item.regex, "gdm");
-	  regex.lastIndex = 0;
-	  let match: RegExpExecArray | null;
-	  while ((match = regex.exec(text)) !== null) {
-		addMatch(builder, match, item, groupRegexTexts, 0);
-      }
-//	  const lines = text.split("\n");
-//	  let lineStartOffset = 0;
-//	  for (const line of lines) {
-//		const regex = new RegExp(item.regex, "gd");
-//		regex.lastIndex = 0;
-//		let match: RegExpExecArray | null;
-//		while ((match = regex.exec(line)) !== null) {
-//		  addMatch(builder, match, item, groupRegexTexts, lineStartOffset);
-//		}
-//		lineStartOffset += line.length + 1;
+      const regex = new RegExp(item.regex, "gdm");
+      regex.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = regex.exec(text)) !== null) {
+        const indices = (match as RegExpExecWithIndices).indices;
+        const fullMatch = indices[0];
+        if (!fullMatch) continue;
+        const fullFrom = fullMatch[0];
+        const fullTo = fullMatch[1];
 
+        if (indices) {
+          for (let i = 1; i < indices.length; i++) {
+            const group = indices[i];
+            const classForGroup = item.groupClasses[i - 1];
+            if (group) {
+              if (debugMode) {
+                const combinedClass = "regex-debug-group regex-debug-group-" + i
+                  + (classForGroup && classForGroup.trim() ? " " + classForGroup.trim() : "");
+                pending.push([group[0], group[1], Decoration.mark({
+                  class: combinedClass,
+                  attributes: {
+                    "data-rule": item.title || item.regex,
+                    "data-group": String(i),
+                    "data-group-regex": groupRegexTexts[i - 1] ?? "",
+                  },
+                })]);
+              } else {
+                if (classForGroup && classForGroup.trim()) {
+                  pending.push([group[0], group[1], Decoration.mark({ class: classForGroup.trim() })]);
+                }
+              }
+            }
+          }
+        }
+
+        const outerClasses: string[] = [];
+        if (debugMode) outerClasses.push("regex-debug-outer");
+        if (hasCssClasses) outerClasses.push(item.cssClasses!.trim());
+        if (outerClasses.length > 0) {
+          pending.push([fullFrom, fullTo, Decoration.mark({
+            class: outerClasses.join(" "),
+            ...(debugMode ? {
+              attributes: {
+                "data-rule": item.title || item.regex,
+                "data-regex": item.regex,
+              },
+            } : {}),
+          })]);
+        }
+      }
     } catch {
       // invalid regex, skip
     }
   }
 
-  return builder.finish();
+  pending.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const builder = new RangeSetBuilder<Decoration>();
+  for (const [from, to, value] of pending) {
+    builder.add(from, to, value);
+  }
+  const set = builder.finish();
+
+  return set;
 }
