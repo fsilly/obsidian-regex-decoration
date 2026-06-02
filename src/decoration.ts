@@ -1,14 +1,20 @@
 import { RangeSetBuilder, StateEffect } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
 import { extractCaptureGroups } from "./regex-utils";
-import type { DecorationItem } from "./settings";
+import type { DebugMode, DecorationItem } from "./settings";
+
+interface PendingDeco {
+  from: number;
+  to: number;
+  value: Decoration;
+}
 
 interface RegExpExecWithIndices extends RegExpExecArray {
   indices: Array<[number, number] | undefined>;
 }
 
 let currentDecorations: DecorationItem[] = [];
-let debugMode = false;
+let debugMode: DebugMode = "off";
 
 export const forceDecorationEffect = StateEffect.define<null>();
 
@@ -16,7 +22,7 @@ export function setDecorations(d: DecorationItem[]) {
   currentDecorations = d;
 }
 
-export function setDebugMode(v: boolean) {
+export function setDebugMode(v: DebugMode) {
   debugMode = v;
 }
 
@@ -39,7 +45,10 @@ export function regexDecorationPlugin() {
 
 function buildDecorations(view: EditorView, decorations: DecorationItem[]): DecorationSet {
   const text = view.state.doc.toString();
-  const pending: Array<[number, number, Decoration]> = [];
+  const pending: PendingDeco[] = [];
+  const isVerbose = debugMode === "verbose";
+  const isSimple = debugMode === "simple";
+  const showDebug = isVerbose || isSimple;
 
   for (const item of decorations) {
     if (!item.regex) continue;
@@ -47,58 +56,92 @@ function buildDecorations(view: EditorView, decorations: DecorationItem[]): Deco
 
     const hasGroupClasses = item.groupClasses.some((c) => c.trim());
     const hasCssClasses = !!(item.cssClasses && item.cssClasses.trim());
-    if (!debugMode && !hasGroupClasses && !hasCssClasses) continue;
+    if (!showDebug && !hasGroupClasses && !hasCssClasses) continue;
 
     try {
-      const groupRegexTexts = extractCaptureGroups(item.regex);
-      const regex = new RegExp(item.regex, "gdm");
-      regex.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = regex.exec(text)) !== null) {
-        const indices = (match as RegExpExecWithIndices).indices;
-        const fullMatch = indices[0];
-        if (!fullMatch) continue;
-        const fullFrom = fullMatch[0];
-        const fullTo = fullMatch[1];
+      // Pass 1: /gm — full match ranges for cssClasses
+      // In simple mode, no outer decoration is added
+      if (hasCssClasses || isVerbose) {
+        const regex = new RegExp(item.regex, "gm");
+        regex.lastIndex = 0;
+        let match: RegExpExecArray | null;
+        while ((match = regex.exec(text)) !== null) {
+          const fullFrom = match.index;
+          const fullTo = fullFrom + match[0].length;
 
-        if (indices) {
+          const outerClasses: string[] = [];
+          if (isVerbose) outerClasses.push("regex-debug-outer");
+          if (hasCssClasses) outerClasses.push(item.cssClasses!.trim());
+          if (outerClasses.length > 0) {
+            pending.push({
+              from: fullFrom,
+              to: fullTo,
+              value: Decoration.mark({
+                class: outerClasses.join(" "),
+                ...(isVerbose ? {
+                  attributes: {
+                    "data-rule": item.title || item.regex,
+                    "data-regex": item.regex,
+                  },
+                } : {}),
+              }),
+            });
+          }
+        }
+      }
+
+      // Pass 2: /gdm — capture group ranges for groupClasses
+      if (hasGroupClasses || showDebug) {
+        const groupRegexTexts = extractCaptureGroups(item.regex);
+        const regex = new RegExp(item.regex, "gdm");
+        regex.lastIndex = 0;
+        let match: RegExpExecArray | null;
+        while ((match = regex.exec(text)) !== null) {
+          const indices = (match as RegExpExecWithIndices).indices;
+          if (!indices) continue;
+
           for (let i = 1; i < indices.length; i++) {
             const group = indices[i];
             const classForGroup = item.groupClasses[i - 1];
             if (group) {
-              if (debugMode) {
+              if (isVerbose) {
                 const combinedClass = "regex-debug-group regex-debug-group-" + i
                   + (classForGroup && classForGroup.trim() ? " " + classForGroup.trim() : "");
-                pending.push([group[0], group[1], Decoration.mark({
-                  class: combinedClass,
-                  attributes: {
-                    "data-rule": item.title || item.regex,
-                    "data-group": String(i),
-                    "data-group-regex": groupRegexTexts[i - 1] ?? "",
-                  },
-                })]);
+                pending.push({
+                  from: group[0],
+                  to: group[1],
+                  value: Decoration.mark({
+                    class: combinedClass,
+                    attributes: {
+                      "data-rule": item.title || item.regex,
+                      "data-group": String(i),
+                      "data-group-regex": groupRegexTexts[i - 1] ?? "",
+                    },
+                  }),
+                });
+              } else if (isSimple) {
+                pending.push({
+                  from: group[0],
+                  to: group[1],
+                  value: Decoration.mark({
+                    class: "regex-simple-group regex-simple-group-" + i,
+                    attributes: {
+                      "data-rule": item.title || item.regex,
+                      "data-group": String(i),
+                    },
+                  }),
+                });
               } else {
                 if (classForGroup && classForGroup.trim()) {
-                  pending.push([group[0], group[1], Decoration.mark({ class: classForGroup.trim() })]);
+                  pending.push({
+                    from: group[0],
+                    to: group[1],
+                    value: Decoration.mark({ class: classForGroup.trim() }),
+                  });
                 }
               }
             }
           }
-        }
-
-        const outerClasses: string[] = [];
-        if (debugMode) outerClasses.push("regex-debug-outer");
-        if (hasCssClasses) outerClasses.push(item.cssClasses!.trim());
-        if (outerClasses.length > 0) {
-          pending.push([fullFrom, fullTo, Decoration.mark({
-            class: outerClasses.join(" "),
-            ...(debugMode ? {
-              attributes: {
-                "data-rule": item.title || item.regex,
-                "data-regex": item.regex,
-              },
-            } : {}),
-          })]);
         }
       }
     } catch {
@@ -106,12 +149,10 @@ function buildDecorations(view: EditorView, decorations: DecorationItem[]): Deco
     }
   }
 
-  pending.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  pending.sort((a, b) => a.from - b.from || a.to - b.to);
   const builder = new RangeSetBuilder<Decoration>();
-  for (const [from, to, value] of pending) {
-    builder.add(from, to, value);
+  for (const r of pending) {
+    builder.add(r.from, r.to, r.value);
   }
-  const set = builder.finish();
-
-  return set;
+  return builder.finish();
 }

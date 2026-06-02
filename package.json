@@ -10,7 +10,7 @@
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
 		"lint": "eslint .",
 		"test": "echo 'CI tests removed — use test:obsidian for integration tests'",
-		"test:obsidian": "bash agent/memories/obsidian-testing.sh"
+		"test:obsidian": "bash test-all.sh"
 	},
 	"keywords": [],
 	"license": "0-BSD",

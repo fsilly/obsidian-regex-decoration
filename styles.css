@@ -170,3 +170,65 @@ Example: highlight TODO/FIXME patterns
 .regex-debug-group::after {
   content: "Rule: " attr(data-rule) "\A Group " attr(data-group) ": " attr(data-group-regex);
 }
+
+/* ── Simple debug mode ─────────────────── */
+
+.regex-simple-group {
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.regex-simple-group-1 {
+  background-color: rgba(0, 102, 255, 0.18);
+  border-bottom: 2px solid #0066ff;
+}
+
+.regex-simple-group-2 {
+  background-color: rgba(0, 204, 0, 0.18);
+  border-bottom: 2px solid #00cc00;
+}
+
+.regex-simple-group-3 {
+  background-color: rgba(204, 102, 0, 0.18);
+  border-bottom: 2px solid #cc6600;
+}
+
+.regex-simple-group-4 {
+  background-color: rgba(204, 0, 204, 0.18);
+  border-bottom: 2px solid #cc00cc;
+}
+
+.regex-simple-group-5 {
+  background-color: rgba(0, 204, 204, 0.18);
+  border-bottom: 2px solid #00cccc;
+}
+
+.regex-simple-group-6 {
+  background-color: rgba(255, 0, 102, 0.18);
+  border-bottom: 2px solid #ff0066;
+}
+
+.regex-simple-group-7 {
+  background-color: rgba(136, 255, 0, 0.18);
+  border-bottom: 2px solid #88ff00;
+}
+
+.regex-simple-group-8 {
+  background-color: rgba(255, 68, 68, 0.18);
+  border-bottom: 2px solid #ff4444;
+}
+
+.regex-simple-group-9 {
+  background-color: rgba(68, 68, 255, 0.18);
+  border-bottom: 2px solid #4444ff;
+}
+
+.regex-simple-group::after {
+  display: inline;
+  font-size: 9px;
+  color: var(--text-muted);
+  font-family: monospace;
+  pointer-events: none;
+  margin-left: 2px;
+  content: " — " attr(data-rule) " group " attr(data-group);
+}

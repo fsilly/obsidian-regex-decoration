@@ -2,6 +2,8 @@ import { App, ButtonComponent, PluginSettingTab, Setting, TextComponent } from "
 import RegexDecorationPlugin from "./main";
 import { countCaptureGroups, extractCaptureGroups } from "./regex-utils";
 
+export type DebugMode = "off" | "verbose" | "simple";
+
 export interface DecorationItem {
   title: string;
   regex: string;
@@ -13,13 +15,13 @@ export interface DecorationItem {
 export interface RegexDecorationSettings {
   decorations: DecorationItem[];
   customCss: string;
-  debugMode: boolean;
+  debugMode: DebugMode;
 }
 
 export const DEFAULT_SETTINGS: RegexDecorationSettings = {
   decorations: [],
   customCss: "",
-  debugMode: false,
+  debugMode: "off",
 };
 
 export class RegexDecorationSettingTab extends PluginSettingTab {
@@ -61,12 +63,15 @@ export class RegexDecorationSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Debug mode")
-      .setDesc("Colored borders around matches")
-      .addToggle((toggle) => {
-        toggle
+      .setDesc("Off — no debug output | Verbose — colored borders with data overlays | Simple — group colors only")
+      .addDropdown((dropdown) => {
+        dropdown
+          .addOption("off", "Off")
+          .addOption("verbose", "Verbose")
+          .addOption("simple", "Simple")
           .setValue(this.plugin.settings.debugMode)
           .onChange(async (value) => {
-            this.plugin.settings.debugMode = value;
+            this.plugin.settings.debugMode = value as "off" | "verbose" | "simple";
             await this.plugin.saveSettings();
             await this.plugin.updateDecorations();
           });

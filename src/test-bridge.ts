@@ -1,7 +1,7 @@
 import { MarkdownView } from "obsidian";
 import type RegexDecorationPlugin from "./main";
 import { setDecorations, setDebugMode, forceDecorationEffect } from "./decoration";
-import type { DecorationItem } from "./settings";
+import type { DebugMode, DecorationItem } from "./settings";
 
 const TEST_REGEX = "^(TODO|FIXME|NOTE)\\s+(\\d{4}-(?:0[1-9]|1[0-2])-\\d{2})\\s+([A-Z][a-zA-Z0-9_-]{2,15})$";
 const TEST_GROUP_CLASSES = ["status-tag", "due-date", "assigned-user"];
@@ -158,7 +158,7 @@ export class RegexDecorationTestBridge {
 
   resetState(): void {
     setDecorations([]);
-    setDebugMode(false);
+    setDebugMode("off");
     const cm = this.getCM();
     if (cm) {
       cm.dispatch({ effects: forceDecorationEffect.of(null) });
@@ -179,7 +179,7 @@ export class RegexDecorationTestBridge {
     return r;
   }
 
-  private async applySettings(decorations: DecorationItem[], debug: boolean, cm: CMView): Promise<void> {
+  private async applySettings(decorations: DecorationItem[], debug: DebugMode, cm: CMView): Promise<void> {
     setDecorations(decorations);
     setDebugMode(debug);
     cm.dispatch({ effects: forceDecorationEffect.of(null) });
@@ -233,7 +233,7 @@ export class RegexDecorationTestBridge {
     const ruleDesc = `regex=/${TEST_REGEX}/, classes=[${TEST_GROUP_CLASSES.join(", ")}], debug=off`;
     await this.applySettings(
       [{ title: "Test rule", regex: TEST_REGEX, groupClasses: TEST_GROUP_CLASSES }],
-      false,
+      "off",
       cm,
     );
 
@@ -314,10 +314,10 @@ export class RegexDecorationTestBridge {
   }
 
   private async testDebugMode(cm: CMView, results: TestResult[]): Promise<void> {
-    const ruleDesc = `regex=/${TEST_REGEX}/, classes=[${TEST_GROUP_CLASSES.join(", ")}], debug=on`;
+    const ruleDesc = `regex=/${TEST_REGEX}/, classes=[${TEST_GROUP_CLASSES.join(", ")}], debug=verbose`;
     await this.applySettings(
       [{ title: "Test rule", regex: TEST_REGEX, groupClasses: TEST_GROUP_CLASSES }],
-      true,
+      "verbose",
       cm,
     );
 
@@ -409,7 +409,7 @@ export class RegexDecorationTestBridge {
   private async testMultipleOccurrences(cm: CMView, results: TestResult[]): Promise<void> {
     await this.applySettings(
       [{ title: "", regex: "(TODO|FIXME)", groupClasses: ["tag-match"] }],
-      false,
+      "off",
       cm,
     );
 
@@ -427,7 +427,7 @@ export class RegexDecorationTestBridge {
   }
 
   private async testEmptyDecorations(cm: CMView, results: TestResult[]): Promise<void> {
-    await this.applySettings([], false, cm);
+    await this.applySettings([], "off", cm);
     const spans = this.queryDecoSpans(cm);
     this.assert(
       results,
@@ -445,7 +445,7 @@ export class RegexDecorationTestBridge {
     try {
       await this.applySettings(
         [{ title: "", regex: "[invalid", groupClasses: [] }],
-        false,
+        "off",
         cm,
       );
     } catch {
@@ -478,7 +478,7 @@ export class RegexDecorationTestBridge {
   private async testDebugEmptyTitle(cm: CMView, results: TestResult[]): Promise<void> {
     await this.applySettings(
       [{ title: "", regex: TEST_REGEX, groupClasses: TEST_GROUP_CLASSES }],
-      true,
+      "verbose",
       cm,
     );
 
@@ -499,7 +499,7 @@ export class RegexDecorationTestBridge {
     const ruleDesc = `regex=/${COLON_REGEX}/, classes=[${COLON_GROUP_CLASSES.join(", ")}], debug=off`;
     await this.applySettings(
       [{ title: "Colon test", regex: COLON_REGEX, groupClasses: COLON_GROUP_CLASSES }],
-      false,
+      "off",
       cm,
     );
 
@@ -531,7 +531,7 @@ export class RegexDecorationTestBridge {
     const ruleDesc = `regex=/${MULTILINE_REGEX}/, classes=[${MULTILINE_GROUP_CLASSES.join(", ")}], debug=off`;
     await this.applySettings(
       [{ title: "Multiline test", regex: MULTILINE_REGEX, groupClasses: MULTILINE_GROUP_CLASSES }],
-      false,
+      "off",
       cm,
     );
 

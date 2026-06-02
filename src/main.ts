@@ -1,5 +1,5 @@
 import { MarkdownView, Plugin, TFile } from "obsidian";
-import { DEFAULT_SETTINGS, RegexDecorationSettings, RegexDecorationSettingTab } from "./settings";
+import { DEFAULT_SETTINGS, type DebugMode, RegexDecorationSettings, RegexDecorationSettingTab } from "./settings";
 import { forceDecorationEffect, regexDecorationPlugin, setDecorations, setDebugMode } from "./decoration";
 import { RegexDecorationTestBridge, type TestResults } from "./test-bridge";
 
@@ -133,6 +133,10 @@ export default class RegexDecorationPlugin extends Plugin {
 
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData() as Partial<RegexDecorationSettings>);
+    // Migrate legacy boolean debugMode
+    if (typeof this.settings.debugMode === "boolean") {
+      this.settings.debugMode = this.settings.debugMode ? "verbose" : "off";
+    }
     for (const item of this.settings.decorations) {
       if (!item.groupClasses) item.groupClasses = [];
       if (!item.title) item.title = "";
